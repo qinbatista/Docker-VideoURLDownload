@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "rules": {
+    "repository": "skills/ai-index/repository.md",
+    "structure": "skills/ai-index/structure.md",
+    "verification": "skills/ai-index/verification.md"
+  },
+  "modules": [
+    {
+      "id": "download-api",
+      "summary": "Validate public sources, run asynchronous media jobs, and return temporary file links.",
+      "document": "skills/ai-index/modules/download-api.md",
+      "sources": [
+        "app.py",
+        "tests/test_app.py"
+      ],
+      "dependencies": [],
+      "code_targets": [
+        {
+          "id": "submit-job",
+          "file": "app.py",
+          "symbol": "create_shortcut_download",
+          "anchor": "async def create_shortcut_download(download_request: DownloadRequest, request: Request) -> ShortcutDownloadResponse:",
+          "summary": "Accept the authenticated iPhone Shortcut submission and return its polling URL."
+        },
+        {
+          "id": "file-links",
+          "file": "app.py",
+          "symbol": "file_link",
+          "anchor": "def file_link(request: Request, job_id: str, media_file: Path) -> DownloadFile:",
+          "summary": "Build a temporary URL under the configured public origin."
+        }
+      ]
+    },
+    {
+      "id": "container-deployment",
+      "summary": "Build, deploy and verify the API container, its optional HTTPS ingress, and image publication.",
+      "document": "skills/ai-index/modules/container-deployment.md",
+      "sources": [
+        "Dockerfile",
+        "compose.yaml",
+        "compose.m6.yaml",
+        "deploy/m6",
+        "Caddyfile",
+        "entrypoint.py",
+        ".github/workflows/publish-image.yml",
+        "tests/test_deployment_contract.py"
+      ],
+      "dependencies": [
+        {
+          "module": "download-api",
+          "reason": "The container and ingress preserve the authenticated submit, polling, and media-file endpoints."
+        }
+      ],
+      "code_targets": [
+        {
+          "id": "api-service",
+          "file": "compose.yaml",
+          "symbol": "services.api",
+          "anchor": "image: \"${API_IMAGE:-ghcr.io/qinbatista/video-url-download:latest}\"",
+          "summary": "Configure the private API service, writable job volume, healthcheck, and image."
+        },
+        {
+          "id": "shared-ingress",
+          "file": "deploy/m6/haproxy.cfg",
+          "symbol": "public_ssh_and_https",
+          "anchor": "frontend public_ssh_and_https",
+          "summary": "Split video TLS and SSH traffic without terminating SSH."
+        }
+      ]
+    }
+  ]
+}

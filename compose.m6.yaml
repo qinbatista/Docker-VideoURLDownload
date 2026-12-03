@@ -1,0 +1,52 @@
+services:
+  media-https:
+    image: video-url-download-m6-https:local
+    build:
+      context: .
+      dockerfile: deploy/m6/Dockerfile
+      target: media-https
+      args:
+        CADDY_IMAGE: "${M6_CADDY_IMAGE:-ghcr.io/qinbatista/la-dns-tls-proxy:latest}"
+    restart: unless-stopped
+    environment:
+      PROXY_HOSTNAME: "${PROXY_HOSTNAME:-la.qyp.life}"
+    env_file:
+      - ./secrets/route53.env
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    volumes:
+      - m6_caddy_data:/data
+      - m6_caddy_config:/config
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  shared-ingress:
+    image: video-url-download-m6-ingress:local
+    build:
+      context: .
+      dockerfile: deploy/m6/Dockerfile
+      target: shared-ingress
+      args:
+        HAPROXY_IMAGE: "${M6_HAPROXY_IMAGE:-haproxy:3.2-alpine}"
+    restart: unless-stopped
+    environment:
+      M6_SSH_BACKEND: "${M6_SSH_BACKEND:-host.lima.internal:22}"
+    extra_hosts:
+      - "host.lima.internal:${M6_HOST_GATEWAY:-192.168.5.2}"
+    ports:
+      - "${M6_INGRESS_BIND:-127.0.0.1}:${M6_INGRESS_PORT:-11022}:11022/tcp"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  m6_caddy_data:
+  m6_caddy_config:

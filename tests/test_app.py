@@ -3,6 +3,7 @@ import json
 import subprocess
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -209,6 +210,8 @@ def test_simultaneous_shortcut_jobs_are_isolated_and_queue_after_two(monkeypatch
 
 
 def test_shortcut_download_starts_immediately_then_reports_completion(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(app, "settings", replace(app.settings, public_base_url=None))
+
     async def verify_shortcut_job() -> None:
         download_started = threading.Event()
         release_download = threading.Event()

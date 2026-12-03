@@ -1,5 +1,6 @@
 .env
+secrets/
 .pytest_cache/
 __pycache__/
 *.py[cod]
-Cache/
+/Cache/
