@@ -6,7 +6,7 @@
 - `.github/workflows/publish-image.yml` publishes AMD64/ARM64 API images to GHCR; the Pi's existing Watchtower consumes image updates for `api`.
 - `Caddyfile` and the optional `proxy` Compose profile own TLS termination for the public hostname; the FastAPI container remains private on the Docker network.
 - The service accepts only public HTTP(S) sources. It never accepts cookies, credentials, DRM bypasses, private-network targets, or unauthenticated submission requests by default.
-- Persistent runtime data is the Docker-managed `video_url_download_data` volume. It is automatically deleted one hour after each completed job.
-- Done means the test image passes unit checks, the API health endpoint responds, a public test video downloads, its returned URL serves the bytes, and expiry cleanup is covered by a test.
+- Temporary media uses the Docker-managed `video_url_download_data` volume. A job receipt removes that job after the client saves all files. Expiry handles jobs whose receipt never arrives.
+- Done means the test image passes unit checks, the API health endpoint responds, and a public test video can be downloaded and acknowledged. Verify file bytes and removal of the acknowledged job's directory.
 - For Docker host-loss recovery, follow `skills/docker-disaster-recovery/SKILL.md`; stage and verify Drive bundles before restoring runtime paths.
 - Use the [project AI index](skills/ai-index/SKILL.md) for scoped navigation and Cache ownership.

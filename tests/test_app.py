@@ -235,6 +235,10 @@ def test_shortcut_download_starts_immediately_then_reports_completion(monkeypatc
         assert started_response.files == []
         assert started_response.error is None
         assert started_response.poll_url == f"https://downloads.example/video-download/{started_response.job_id}"
+        assert started_response.receipt_url is not None
+        receipt_prefix = f"{started_response.poll_url}/receipt/"
+        assert started_response.receipt_url.startswith(receipt_prefix)
+        receipt_token = started_response.receipt_url.removeprefix(receipt_prefix)
         assert await asyncio.to_thread(download_started.wait, 1)
         in_progress_response = await app.get_shortcut_download(started_response.job_id, request)
         assert in_progress_response.success is True
@@ -242,6 +246,14 @@ def test_shortcut_download_starts_immediately_then_reports_completion(monkeypatc
         assert in_progress_response.files == []
         assert in_progress_response.error is None
         assert in_progress_response.poll_url == started_response.poll_url
+        assert in_progress_response.receipt_url is None
+        with pytest.raises(app.HTTPException) as pending_receipt:
+            await app.acknowledge_shortcut_delivery(started_response.job_id, receipt_token)
+        assert pending_receipt.value.status_code == 404
+        with pytest.raises(app.HTTPException) as pending_file:
+            await app.get_file(started_response.job_id, "clip.mp4")
+        assert pending_file.value.status_code == 404
+        assert (app.jobs_directory / started_response.job_id).exists()
         release_download.set()
         for _ in range(20):
             completed_response = await app.get_shortcut_download(started_response.job_id, request)
@@ -253,8 +265,24 @@ def test_shortcut_download_starts_immediately_then_reports_completion(monkeypatc
         assert completed_response.success is True
         assert completed_response.status == "completed"
         assert completed_response.poll_url == started_response.poll_url
+        assert completed_response.receipt_url is None
         assert completed_response.files
         assert completed_response.files[0].download_path.startswith(f"/video-download/{started_response.job_id}/")
+
+        job_directory = app.jobs_directory / started_response.job_id
+        unrelated_job = app.jobs_directory / "unrelated"
+        unrelated_job.mkdir()
+        file_response = await app.get_file(started_response.job_id, "clip.mp4")
+        assert Path(file_response.path).read_bytes() == b"video"
+        with pytest.raises(app.HTTPException) as bad_receipt:
+            await app.acknowledge_shortcut_delivery(started_response.job_id, "wrong-token")
+        assert bad_receipt.value.status_code == 404
+        assert job_directory.exists()
+
+        await app.acknowledge_shortcut_delivery(started_response.job_id, receipt_token)
+        await app.acknowledge_shortcut_delivery(started_response.job_id, receipt_token)
+        assert not job_directory.exists()
+        assert unrelated_job.is_dir()
 
     asyncio.run(verify_shortcut_job())
 

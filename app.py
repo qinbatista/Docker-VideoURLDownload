@@ -23,7 +23,7 @@ from urllib.request import HTTPRedirectHandler, Request as UrllibRequest, build_
 
 import yt_dlp
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 
@@ -90,6 +90,7 @@ class ShortcutDownloadResponse(BaseModel):
     job_id: str | None = None
     status: str
     poll_url: str | None = None
+    receipt_url: str | None = None
     expires_at: datetime | None = None
     # An error is meaningful only once a job has failed.  The Shortcut keeps
     # the complete poll dictionary in a named variable, so an omitted error
@@ -358,9 +359,18 @@ def download_media(source_url: str, job_directory: Path, max_items: int) -> list
     return image_files
 
 
-def write_job_manifest(job_directory: Path, expires_at: float | None, status: str = "completed", error: str | None = None) -> None:
+def write_job_manifest(
+    job_directory: Path,
+    expires_at: float | None,
+    status: str = "completed",
+    error: str | None = None,
+    receipt_token: str | None = None,
+) -> None:
+    manifest = {"expires_at": expires_at, "status": status, "error": error}
+    if receipt_token is not None:
+        manifest["receipt_token"] = receipt_token
     temporary_manifest = job_directory / "manifest.tmp"
-    temporary_manifest.write_text(json.dumps({"expires_at": expires_at, "status": status, "error": error}), encoding="utf-8")
+    temporary_manifest.write_text(json.dumps(manifest), encoding="utf-8")
     temporary_manifest.replace(job_directory / "manifest.json")
 
 
@@ -389,9 +399,14 @@ def cleanup_expired_jobs(jobs_root: Path | None = None, now_epoch: float | None 
     for candidate in active_jobs_root.iterdir():
         if not candidate.is_dir() or candidate.is_symlink():
             continue
-        if read_job_manifest(candidate) is not None and read_job_expiry(candidate) is None:
-            continue
-        expires_at = read_job_expiry(candidate) or (candidate.stat().st_mtime + settings.retention_seconds)
+        expires_at = read_job_expiry(candidate)
+        if expires_at is None:
+            if read_job_manifest(candidate) is not None:
+                continue
+            try:
+                expires_at = candidate.stat().st_mtime + settings.retention_seconds
+            except FileNotFoundError:
+                continue
         if expires_at <= now_value:
             shutil.rmtree(candidate, ignore_errors=True)
             removed_job_ids.append(candidate.name)
@@ -498,7 +513,7 @@ async def create_download(download_request: DownloadRequest, request: Request) -
     return DownloadResponse(job_id=job_id, expires_at=datetime.fromtimestamp(expires_at_epoch, timezone.utc), files=[file_link(request, job_id, media_file) for media_file in media_files])
 
 
-async def process_shortcut_download(download_request: DownloadRequest, job_directory: Path, max_items: int) -> None:
+async def process_shortcut_download(download_request: DownloadRequest, job_directory: Path, max_items: int, receipt_token: str) -> None:
     try:
         async with download_semaphore:
             write_job_manifest(job_directory, None, status="downloading")
@@ -508,7 +523,7 @@ async def process_shortcut_download(download_request: DownloadRequest, job_direc
     except Exception:
         write_job_manifest(job_directory, time.time() + settings.retention_seconds, status="failed", error="The downloader could not complete the request.")
     else:
-        write_job_manifest(job_directory, time.time() + settings.retention_seconds)
+        write_job_manifest(job_directory, time.time() + settings.retention_seconds, receipt_token=receipt_token)
 
 
 @app.post(VIDEO_DOWNLOAD_PATH, response_model=ShortcutDownloadResponse, response_model_exclude_none=True, dependencies=[Depends(require_api_key)])
@@ -521,13 +536,21 @@ async def create_shortcut_download(download_request: DownloadRequest, request: R
     if max_items > settings.max_items_per_request:
         return ShortcutDownloadResponse(success=False, status="failed", error=f"max_items cannot exceed {settings.max_items_per_request}.")
     job_id = uuid.uuid4().hex
+    receipt_token = secrets.token_hex(24)
     job_directory = jobs_directory / job_id
     job_directory.mkdir(parents=True, exist_ok=False)
     write_job_manifest(job_directory, None, status="queued")
-    shortcut_task = asyncio.create_task(process_shortcut_download(download_request, job_directory, max_items))
+    shortcut_task = asyncio.create_task(process_shortcut_download(download_request, job_directory, max_items, receipt_token))
     shortcut_job_tasks.add(shortcut_task)
     shortcut_task.add_done_callback(shortcut_job_tasks.discard)
-    return ShortcutDownloadResponse(success=True, job_id=job_id, status="queued", poll_url=shortcut_poll_url(request, job_id))
+    poll_url = shortcut_poll_url(request, job_id)
+    return ShortcutDownloadResponse(
+        success=True,
+        job_id=job_id,
+        status="queued",
+        poll_url=poll_url,
+        receipt_url=f"{poll_url}/receipt/{receipt_token}",
+    )
 
 
 @app.get(f"{VIDEO_DOWNLOAD_PATH}/{{job_id}}", response_model=ShortcutDownloadResponse, response_model_exclude_none=True)
@@ -555,11 +578,30 @@ async def get_shortcut_download(job_id: str, request: Request) -> ShortcutDownlo
     return ShortcutDownloadResponse(success=True, job_id=job_id, status=status, poll_url=shortcut_poll_url(request, job_id), expires_at=expires_at)
 
 
+@app.post(f"{VIDEO_DOWNLOAD_PATH}/{{job_id}}/receipt/{{receipt_token}}", status_code=204, response_class=Response)
+async def acknowledge_shortcut_delivery(job_id: str, receipt_token: str) -> None:
+    job_directory = get_job_directory(job_id)
+    manifest = read_job_manifest(job_directory)
+    if manifest is None and not job_directory.exists():
+        return
+    expected_token = manifest.get("receipt_token") if manifest is not None else None
+    if not isinstance(expected_token, str) or not secrets.compare_digest(expected_token.encode(), receipt_token.encode()):
+        raise HTTPException(status_code=404, detail="Download receipt not found.")
+
+    def ignore_already_removed(_operation, _path, error: BaseException) -> None:
+        if not isinstance(error, FileNotFoundError):
+            raise error
+
+    shutil.rmtree(job_directory, onexc=ignore_already_removed)
+
+
 @app.get(f"{VIDEO_DOWNLOAD_PATH}/{{job_id}}/{{filename}}")
 async def get_file(job_id: str, filename: str) -> FileResponse:
     job_directory = get_job_directory(job_id)
     expires_at = read_job_expiry(job_directory)
-    if expires_at is None or expires_at <= time.time():
+    if expires_at is None:
+        raise HTTPException(status_code=404, detail="Download not found.")
+    if expires_at <= time.time():
         shutil.rmtree(job_directory, ignore_errors=True)
         raise HTTPException(status_code=410, detail="This temporary download has expired.")
     if Path(filename).name != filename:

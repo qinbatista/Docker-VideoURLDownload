@@ -8,7 +8,7 @@
   "modules": [
     {
       "id": "download-api",
-      "summary": "Validate public sources, run asynchronous media jobs, and return temporary file links.",
+      "summary": "Validate public sources, run asynchronous media jobs, and clean up delivered files.",
       "document": "skills/ai-index/modules/download-api.md",
       "sources": [
         "app.py",
@@ -21,7 +21,7 @@
           "file": "app.py",
           "symbol": "create_shortcut_download",
           "anchor": "async def create_shortcut_download(download_request: DownloadRequest, request: Request) -> ShortcutDownloadResponse:",
-          "summary": "Accept the authenticated iPhone Shortcut submission and return its polling URL."
+          "summary": "Accept the authenticated Shortcut submission and return the polling and receipt URLs."
         },
         {
           "id": "file-links",
@@ -29,6 +29,13 @@
           "symbol": "file_link",
           "anchor": "def file_link(request: Request, job_id: str, media_file: Path) -> DownloadFile:",
           "summary": "Build a temporary URL under the configured public origin."
+        },
+        {
+          "id": "receipt",
+          "file": "app.py",
+          "symbol": "acknowledge_shortcut_delivery",
+          "anchor": "async def acknowledge_shortcut_delivery(job_id: str, receipt_token: str) -> None:",
+          "summary": "Delete the completed job after the client confirms delivery."
         }
       ]
     },
