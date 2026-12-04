@@ -37,6 +37,7 @@
       "summary": "Build, deploy and verify the API container, its optional HTTPS ingress, and image publication.",
       "document": "skills/ai-index/modules/container-deployment.md",
       "sources": [
+        "README.md",
         "Dockerfile",
         "compose.yaml",
         "compose.m6.yaml",
@@ -66,6 +67,13 @@
           "symbol": "public_ssh_and_https",
           "anchor": "frontend public_ssh_and_https",
           "summary": "Split video TLS and SSH traffic without terminating SSH."
+        },
+        {
+          "id": "home-ipv6-relay",
+          "file": "deploy/m6/relay_ipv6.py",
+          "symbol": "main",
+          "anchor": "def main() -> None:",
+          "summary": "Relay TLS from the on-link IPv6 subnet to the shared ingress."
         }
       ]
     }

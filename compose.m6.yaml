@@ -1,4 +1,9 @@
 services:
+  api:
+    environment:
+      PUBLIC_BASE_URL: ""
+      FORWARDED_ALLOW_IPS: "${M6_PROXY_TRUSTED_SUBNET:?Set the private Compose network CIDR}"
+
   media-https:
     image: video-url-download-m6-https:local
     build:
@@ -10,6 +15,7 @@ services:
     restart: unless-stopped
     environment:
       PROXY_HOSTNAME: "${PROXY_HOSTNAME:-la.qyp.life}"
+      PROXY_LAN_HOSTNAME: "${PROXY_LAN_HOSTNAME:-xvideo-home.qyp.life}"
     env_file:
       - ./secrets/route53.env
     dns:
