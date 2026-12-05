@@ -37,14 +37,14 @@ For a reverse proxy or a public hostname, set `PUBLIC_BASE_URL` to that external
 
 ## GitHub image delivery
 
-Every push to `main` runs the containerized tests, then builds and publishes the AMD64 and ARM64 API image to `ghcr.io/qinbatista/video-url-download:latest`. The `api` service uses that image by default and is marked for Watchtower. On the configured Pi, Watchtower checks the registry every five minutes and recreates only this API container when a newer image is published. Compose or `.env` changes still require a normal Compose deploy.
+Every push to `main` runs the containerized tests, then builds and publishes the AMD64 and ARM64 API image to `ghcr.io/qinbatista/video-url-download:latest`. The `api` service uses that image by default and is marked for Watchtower. The `:mypi` tag bundles the API with Caddy for the Pi. On the configured Pi, Watchtower checks the registry every five minutes and recreates only this API container when a newer image is published. Compose or `.env` changes still require a normal Compose deploy.
 
 ## Pi HTTPS on port 7009
 
-Set `PROXY_HOSTNAME` to the public DNS name in the Pi's private `.env`. Keep the API loopback binding and retain the Shortcut's API key. Supply the Route 53 DNS credential in the ignored `secrets/route53.env` file, or set `MYPI_ROUTE53_ENV` to its private path. The Pi overlay uses DNS validation and publishes HTTPS on TCP 7009. It gives polling, receipt, and download URLs the same HTTPS origin.
+Set `PROXY_HOSTNAME` to the public DNS name in the Pi's private `.env`. Retain the Shortcut's API key. The Pi runs the API and Caddy in one `Dokcer-URLToVideo` container, with only TCP 7009 published. Supply the Route 53 DNS credential in the ignored `secrets/route53.env` file, or set `MYPI_ROUTE53_ENV` to its private path. The Pi overlay uses DNS validation and publishes HTTPS on TCP 7009. It gives polling, receipt, and download URLs the same HTTPS origin.
 
 ```text
-docker compose -f compose.yaml -f compose.mypi.yaml --profile proxy up -d
+docker compose -f compose.yaml -f compose.mypi.yaml up -d --remove-orphans
 ```
 
 Use `https://YOUR_PROXY_HOSTNAME:7009/video-download` as the Shortcut endpoint.

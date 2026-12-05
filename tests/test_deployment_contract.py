@@ -26,3 +26,5 @@ def test_workflow_publishes_a_multiarch_api_image() -> None:
     assert "docker run --rm video-url-download-test" in workflow
     assert "linux/amd64,linux/arm64" in workflow
     assert "ghcr.io/${{ github.repository_owner }}/video-url-download:latest" in workflow
+    assert "target: mypi" in workflow
+    assert "ghcr.io/${{ github.repository_owner }}/video-url-download:mypi" in workflow

@@ -50,6 +50,7 @@
         "compose.m6.yaml",
         "compose.mypi.yaml",
         "deploy/mypi/Caddyfile",
+        "deploy/mypi/serve.py",
         "deploy/m6",
         "Caddyfile",
         "entrypoint.py",
@@ -73,9 +74,16 @@
         {
           "id": "mypi-https",
           "file": "compose.mypi.yaml",
-          "symbol": "services.proxy",
-          "anchor": "container_name: Dokcer-URLToVideo-https",
-          "summary": "Publish the Pi HTTPS ingress on TCP 7009 with DNS-based certificate renewal."
+          "symbol": "services.api",
+          "anchor": "target: mypi",
+          "summary": "Run the API and DNS-renewed HTTPS together and publish only TCP 7009."
+        },
+        {
+          "id": "mypi-processes",
+          "file": "deploy/mypi/serve.py",
+          "symbol": "serve",
+          "anchor": "def serve() -> int:",
+          "summary": "Start the API and Caddy with separate credentials and coordinate their shutdown."
         },
         {
           "id": "shared-ingress",

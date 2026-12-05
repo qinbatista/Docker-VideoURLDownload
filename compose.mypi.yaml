@@ -1,14 +1,23 @@
 services:
   api:
-    environment:
-      PUBLIC_BASE_URL: "https://${PROXY_HOSTNAME:-la.qyp.life}:7009"
-
-  proxy:
-    container_name: Dokcer-URLToVideo-https
-    image: "${MYPI_CADDY_IMAGE:-ghcr.io/qinbatista/la-dns-tls-proxy:latest}"
+    image: "${MYPI_IMAGE:-ghcr.io/qinbatista/video-url-download:mypi}"
+    build:
+      target: mypi
+    init: true
+    cap_add:
+      - KILL
     env_file:
       - "${MYPI_ROUTE53_ENV:-./secrets/route53.env}"
+    environment:
+      PROXY_HOSTNAME: "${PROXY_HOSTNAME:-la.qyp.life}"
+      PUBLIC_BASE_URL: "https://${PROXY_HOSTNAME:-la.qyp.life}:7009"
     ports: !override
       - "0.0.0.0:7009:7009/tcp"
     volumes:
-      - ./deploy/mypi/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "python", "serve_mypi.py", "health"]
+      start_period: 30s
+
+  proxy: !reset null
