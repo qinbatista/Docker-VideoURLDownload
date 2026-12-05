@@ -6,7 +6,7 @@ services:
     build:
       context: .
       target: runtime
-    container_name: video-url-download
+    container_name: Dokcer-URLToVideo
     restart: unless-stopped
     stop_grace_period: 15m
     env_file:

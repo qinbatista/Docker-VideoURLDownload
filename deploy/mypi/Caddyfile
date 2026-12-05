@@ -1,0 +1,18 @@
+{
+	auto_https disable_redirects
+	servers :7009 {
+		protocols h1 h2
+	}
+}
+
+https://{$PROXY_HOSTNAME}:7009 {
+	tls {
+		dns route53
+	}
+
+	@video path /video-download /video-download/* /health
+	handle @video {
+		reverse_proxy api:8787
+	}
+	respond 404
+}

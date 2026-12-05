@@ -1,9 +1,9 @@
 ---
 name: docker-disaster-recovery
-description: Restore Docker-VideoURLDownload from GitHub and verified private Google Drive runtime bundles after Docker host loss.
+description: Restore Dokcer-URLToVideo from GitHub and verified private Google Drive runtime bundles after Docker host loss.
 ---
 
-# Docker-VideoURLDownload recovery
+# Dokcer-URLToVideo recovery
 
 On the inspected Pi deployment, the matching container was `video-url-download` using `ghcr.io/qinbatista/video-url-download:latest`. Recheck the image digest and runtime contract on the actual restore day. GET /health on the isolated published port, then check an authorized public test download and served bytes.
 

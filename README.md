@@ -1,6 +1,6 @@
-# Docker Video URL Download
+# Dokcer-URLToVideo
 
-`Docker-VideoURLDownload` is a FastAPI container that accepts a public webpage or media URL, asks [yt-dlp](https://github.com/yt-dlp/yt-dlp) to extract every downloadable image and video entry it finds, and returns temporary download URLs for the completed files. If a public webpage has no yt-dlp media result, it also looks for public Open Graph/Twitter image metadata and page images.
+`Dokcer-URLToVideo` is a FastAPI container that accepts a public webpage or media URL, asks [yt-dlp](https://github.com/yt-dlp/yt-dlp) to extract every downloadable image and video entry it finds, and returns temporary download URLs for the completed files. If a public webpage has no yt-dlp media result, it also looks for public Open Graph/Twitter image metadata and page images.
 
 yt-dlp is the maintained open-source extractor chosen for this service because it supports thousands of sites, including dedicated YouTube, X/Twitter, and Instagram extractors as well as generic/embed extraction. Provider support changes over time, so a site is only confirmed when a live request succeeds. The image includes `ffmpeg` and Node.js 22; the supported `yt-dlp[default]` install brings in its matched `yt-dlp-ejs` component for YouTube JavaScript challenges.
 
@@ -39,7 +39,17 @@ For a reverse proxy or a public hostname, set `PUBLIC_BASE_URL` to that external
 
 Every push to `main` runs the containerized tests, then builds and publishes the AMD64 and ARM64 API image to `ghcr.io/qinbatista/video-url-download:latest`. The `api` service uses that image by default and is marked for Watchtower. On the configured Pi, Watchtower checks the registry every five minutes and recreates only this API container when a newer image is published. Compose or `.env` changes still require a normal Compose deploy.
 
-## Pi HTTPS proxy
+## Pi HTTPS on port 7009
+
+Set `PROXY_HOSTNAME` to the public DNS name in the Pi's private `.env`. Keep the API loopback binding and retain the Shortcut's API key. Supply the Route 53 DNS credential in the ignored `secrets/route53.env` file, or set `MYPI_ROUTE53_ENV` to its private path. The Pi overlay uses DNS validation and publishes HTTPS on TCP 7009. It gives polling, receipt, and download URLs the same HTTPS origin.
+
+```text
+docker compose -f compose.yaml -f compose.mypi.yaml --profile proxy up -d
+```
+
+Use `https://YOUR_PROXY_HOSTNAME:7009/video-download` as the Shortcut endpoint.
+
+## Base HTTPS proxy
 
 The optional `proxy` profile runs Caddy on public ports `80` and `8787`. It obtains a trusted certificate with ACME HTTP-01 over port `80`, then proxies `https://la.qyp.life:8787` to the private Docker service `api:8787`. It never binds the API container publicly. On the Pi, keep `BIND_ADDRESS=127.0.0.1`, move the API's loopback port to `PORT=8788`, set `PUBLIC_BASE_URL=https://la.qyp.life:8787`, and run `docker compose --profile proxy up -d`. Port `443` is not used by this profile. The proxy uses public DNS resolvers because it must resolve ACME endpoints independently of the host's Docker daemon resolver; `CADDY_IMAGE` defaults to the official `caddy:2` image and can point to a locally preloaded equivalent when image pulls are unavailable.
 

@@ -1,0 +1,14 @@
+services:
+  api:
+    environment:
+      PUBLIC_BASE_URL: "https://${PROXY_HOSTNAME:-la.qyp.life}:7009"
+
+  proxy:
+    container_name: Dokcer-URLToVideo-https
+    image: "${MYPI_CADDY_IMAGE:-ghcr.io/qinbatista/la-dns-tls-proxy:latest}"
+    env_file:
+      - "${MYPI_ROUTE53_ENV:-./secrets/route53.env}"
+    ports: !override
+      - "0.0.0.0:7009:7009/tcp"
+    volumes:
+      - ./deploy/mypi/Caddyfile:/etc/caddy/Caddyfile:ro
